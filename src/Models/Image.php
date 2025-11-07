@@ -13,6 +13,8 @@ class Image {
     public $original_image;
     public $generated_image;
     public $editor_data;
+    public $audio_data;
+    public $has_audio;
     public $post_type;
     public $is_private;
     public $image_type;
@@ -35,6 +37,8 @@ class Image {
                     style_type = :style_type,
                     generated_image = :generated_image,
                     editor_data = :editor_data,
+                    audio_data = :audio_data,
+                    has_audio = :has_audio,
                     post_type = :post_type,
                     is_private = :is_private,
                     image_type = :image_type,
@@ -61,6 +65,8 @@ class Image {
         $stmt->bindParam(":style_type", $this->style_type);
         $stmt->bindParam(":generated_image", $this->generated_image);
         $stmt->bindParam(":editor_data", $this->editor_data);
+        $stmt->bindParam(":audio_data", $this->audio_data);
+        $stmt->bindParam(":has_audio", $this->has_audio, PDO::PARAM_INT);
         $stmt->bindParam(":post_type", $this->post_type);
         $stmt->bindParam(":is_private", $this->is_private, PDO::PARAM_INT);
         $stmt->bindParam(":image_type", $this->image_type);
@@ -77,7 +83,7 @@ class Image {
     // Récupérer toutes les images d'un utilisateur
     public function getByUser($limit = 50, $offset = 0) {
         $query = "SELECT id, title, description, style_type, generated_image, 
-                         post_type, is_private, image_type, expires_at,
+                         audio_data, has_audio, post_type, is_private, image_type, expires_at,
                          likes_count, views_count, created_at
                 FROM " . $this->table_name . "
                 WHERE user_id = :user_id
@@ -114,6 +120,8 @@ class Image {
             $this->original_image = $row['original_image'];
             $this->generated_image = $row['generated_image'];
             $this->editor_data = $row['editor_data'];
+            $this->audio_data = $row['audio_data'];
+            $this->has_audio = $row['has_audio'];
             $this->post_type = $row['post_type'];
             $this->is_private = $row['is_private'];
             $this->image_type = $row['image_type'];

@@ -133,6 +133,41 @@ if ($routes[0] === 'images') {
     exit;
 }
 
+// Routes audio
+if ($routes[0] === 'audio') {
+    $audioController = new AudioController();
+    
+    switch ($routes[1] ?? '') {
+        case 'upload':
+            if ($method === 'POST') {
+                $audioController->upload();
+            } else {
+                Response::error("Méthode non autorisée", 405);
+            }
+            break;
+            
+        case 'delete':
+            if ($method === 'DELETE') {
+                $audioController->delete();
+            } else {
+                Response::error("Méthode non autorisée", 405);
+            }
+            break;
+            
+        case 'my-audios':
+            if ($method === 'GET') {
+                $audioController->getMyAudios();
+            } else {
+                Response::error("Méthode non autorisée", 405);
+            }
+            break;
+            
+        default:
+            Response::error("Route non trouvée", 404);
+    }
+    exit;
+}
+
 
 // Routes de commentaires
 if ($routes[0] === 'comments') {

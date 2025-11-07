@@ -52,6 +52,16 @@ class ImageController {
         $this->image->style_type = $data->style_type ?? 'comic';
         $this->image->generated_image = $data->generated_image; // Base64
         $this->image->editor_data = json_encode($data->editor_data ?? []);
+        
+        // Gestion de l'audio
+        if (isset($data->music) && !empty($data->music)) {
+            $this->image->audio_data = json_encode($data->music);
+            $this->image->has_audio = true;
+        } else {
+            $this->image->audio_data = null;
+            $this->image->has_audio = false;
+        }
+        
         $this->image->post_type = $data->post_type ?? 'profile';
         $this->image->is_private = isset($data->is_private) ? (bool)$data->is_private : false;
         $this->image->image_type = $data->image_type ?? 'upload';
@@ -111,6 +121,8 @@ class ImageController {
             'style_type' => $this->image->style_type,
             'generated_image' => $this->image->generated_image,
             'editor_data' => json_decode($this->image->editor_data),
+            'audio_data' => json_decode($this->image->audio_data),
+            'has_audio' => $this->image->has_audio,
             'post_type' => $this->image->post_type,
             'is_private' => $this->image->is_private,
             'image_type' => $this->image->image_type,
