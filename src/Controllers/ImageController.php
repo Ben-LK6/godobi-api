@@ -38,12 +38,13 @@ class ImageController {
 
     // Créer une nouvelle image
     public function create() {
-        $user_id = $this->getUserIdFromToken();
-        $data = json_decode(file_get_contents("php://input"));
+        try {
+            $user_id = $this->getUserIdFromToken();
+            $data = json_decode(file_get_contents("php://input"));
 
-        if (empty($data->title) || empty($data->generated_image)) {
-            Response::error("Titre et image requis", 400);
-        }
+            if (empty($data->title) || empty($data->generated_image)) {
+                Response::error("Titre et image requis", 400);
+            }
 
         $this->image->user_id = $user_id;
         $this->image->title = $data->title;
@@ -51,15 +52,28 @@ class ImageController {
         $this->image->style_type = $data->style_type ?? 'comic';
         $this->image->generated_image = $data->generated_image; // Base64
         $this->image->editor_data = json_encode($data->editor_data ?? []);
-        $this->image->is_public = $data->is_public ?? false;
-
-        if ($this->image->create()) {
-            Response::success("Image créée avec succès", [
-                'id' => $this->image->id,
-                'title' => $this->image->title
-            ], 201);
+        $this->image->post_type = $data->post_type ?? 'profile';
+        $this->image->is_private = isset($data->is_private) ? (bool)$data->is_private : false;
+        $this->image->image_type = $data->image_type ?? 'upload';
+        
+        // Pour les stories, définir une expiration de 24h
+        if ($this->image->post_type === 'story') {
+            $this->image->expires_at = date('Y-m-d H:i:s', strtotime('+24 hours'));
         } else {
-            Response::error("Erreur lors de la création de l'image", 500);
+            $this->image->expires_at = null;
+        }
+
+            if ($this->image->create()) {
+                Response::success("Image créée avec succès", [
+                    'id' => $this->image->id,
+                    'title' => $this->image->title
+                ], 201);
+            } else {
+                Response::error("Erreur lors de la création de l'image", 500);
+            }
+        } catch (Exception $e) {
+            error_log("Erreur création image: " . $e->getMessage());
+            Response::error("Erreur interne: " . $e->getMessage(), 500);
         }
     }
 
@@ -86,7 +100,7 @@ class ImageController {
         }
 
         // Vérifier que l'image appartient à l'utilisateur ou est publique
-        if ($this->image->user_id != $user_id && !$this->image->is_public) {
+        if ($this->image->user_id != $user_id && $this->image->is_private) {
             Response::error("Accès refusé", 403);
         }
 
@@ -97,7 +111,10 @@ class ImageController {
             'style_type' => $this->image->style_type,
             'generated_image' => $this->image->generated_image,
             'editor_data' => json_decode($this->image->editor_data),
-            'is_public' => $this->image->is_public,
+            'post_type' => $this->image->post_type,
+            'is_private' => $this->image->is_private,
+            'image_type' => $this->image->image_type,
+            'expires_at' => $this->image->expires_at,
             'likes_count' => $this->image->likes_count,
             'created_at' => $this->image->created_at
         ]);

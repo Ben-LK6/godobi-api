@@ -13,7 +13,10 @@ class Image {
     public $original_image;
     public $generated_image;
     public $editor_data;
-    public $is_public;
+    public $post_type;
+    public $is_private;
+    public $image_type;
+    public $expires_at;
     public $likes_count;
     public $views_count;
     public $created_at;
@@ -32,7 +35,10 @@ class Image {
                     style_type = :style_type,
                     generated_image = :generated_image,
                     editor_data = :editor_data,
-                    is_public = :is_public";
+                    post_type = :post_type,
+                    is_private = :is_private,
+                    image_type = :image_type,
+                    expires_at = :expires_at";
 
         $stmt = $this->conn->prepare($query);
 
@@ -41,13 +47,24 @@ class Image {
         $this->style_type = htmlspecialchars(strip_tags($this->style_type));
         $this->generated_image = htmlspecialchars(strip_tags($this->generated_image));
         
-        $stmt->bindParam(":user_id", $this->user_id);
+        // Convertir les booléens correctement
+        $this->is_private = $this->is_private ? 1 : 0;
+        
+        // Gérer expires_at pour les stories
+        if ($this->expires_at === null || $this->expires_at === '') {
+            $this->expires_at = null;
+        }
+        
+        $stmt->bindParam(":user_id", $this->user_id, PDO::PARAM_INT);
         $stmt->bindParam(":title", $this->title);
         $stmt->bindParam(":description", $this->description);
         $stmt->bindParam(":style_type", $this->style_type);
         $stmt->bindParam(":generated_image", $this->generated_image);
         $stmt->bindParam(":editor_data", $this->editor_data);
-        $stmt->bindParam(":is_public", $this->is_public);
+        $stmt->bindParam(":post_type", $this->post_type);
+        $stmt->bindParam(":is_private", $this->is_private, PDO::PARAM_INT);
+        $stmt->bindParam(":image_type", $this->image_type);
+        $stmt->bindParam(":expires_at", $this->expires_at);
 
         if ($stmt->execute()) {
             $this->id = $this->conn->lastInsertId();
@@ -60,9 +77,11 @@ class Image {
     // Récupérer toutes les images d'un utilisateur
     public function getByUser($limit = 50, $offset = 0) {
         $query = "SELECT id, title, description, style_type, generated_image, 
-                         is_public, likes_count, views_count, created_at
+                         post_type, is_private, image_type, expires_at,
+                         likes_count, views_count, created_at
                 FROM " . $this->table_name . "
                 WHERE user_id = :user_id
+                AND (post_type = 'profile' OR (post_type = 'story' AND expires_at > NOW()))
                 ORDER BY created_at DESC
                 LIMIT :limit OFFSET :offset";
 
@@ -95,14 +114,16 @@ class Image {
             $this->original_image = $row['original_image'];
             $this->generated_image = $row['generated_image'];
             $this->editor_data = $row['editor_data'];
-            $this->is_public = $row['is_public'];
+            $this->post_type = $row['post_type'];
+            $this->is_private = $row['is_private'];
+            $this->image_type = $row['image_type'];
+            $this->expires_at = $row['expires_at'];
             $this->likes_count = $row['likes_count'];
             $this->views_count = $row['views_count'];
             $this->created_at = $row['created_at'];
             $this->updated_at = $row['updated_at'];
             
-            // 🔥 IMPORTANT : Retourner les données sous forme d'array
-            return $row;
+            return true;
         }
 
         return false;
@@ -114,7 +135,7 @@ class Image {
                 SET title = :title,
                     description = :description,
                     editor_data = :editor_data,
-                    is_public = :is_public
+                    is_private = :is_private
                 WHERE id = :id AND user_id = :user_id";
 
         $stmt = $this->conn->prepare($query);
@@ -125,7 +146,7 @@ class Image {
         $stmt->bindParam(":title", $this->title);
         $stmt->bindParam(":description", $this->description);
         $stmt->bindParam(":editor_data", $this->editor_data);
-        $stmt->bindParam(":is_public", $this->is_public);
+        $stmt->bindParam(":is_private", $this->is_private);
         $stmt->bindParam(":id", $this->id);
         $stmt->bindParam(":user_id", $this->user_id);
 
@@ -150,10 +171,13 @@ class Image {
                          u.username, 
                          u.avatar,
                          (SELECT COUNT(*) FROM comments WHERE image_id = i.id) as comments_count,
-                         (SELECT COUNT(*) FROM likes WHERE image_id = i.id AND user_id = :current_user_id) as user_has_liked
+                         CASE WHEN :current_user_id > 0 THEN 
+                             (SELECT COUNT(*) FROM likes WHERE image_id = i.id AND user_id = :current_user_id)
+                         ELSE 0 END as user_has_liked
                 FROM " . $this->table_name . " i
                 JOIN users u ON i.user_id = u.id
-                WHERE i.is_public = 1
+                WHERE i.is_private = 0 
+                AND (i.post_type = 'profile' OR (i.post_type = 'story' AND i.expires_at > NOW()))
                 ORDER BY i.created_at DESC
                 LIMIT :limit OFFSET :offset";
 
