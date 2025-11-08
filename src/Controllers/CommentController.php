@@ -41,53 +41,68 @@ class CommentController {
 
     // Créer un commentaire
     public function create($imageId) {
-        $user_id = $this->getUserIdFromToken();
-        $data = json_decode(file_get_contents("php://input"));
+        try {
+            $user_id = $this->getUserIdFromToken();
+            $data = json_decode(file_get_contents("php://input"));
 
-        if (empty($data->comment_text)) {
-            Response::error("Le commentaire ne peut pas être vide", 400);
-        }
-
-        $this->comment->user_id = $user_id;
-        $this->comment->image_id = $imageId;
-        $this->comment->comment_text = $data->comment_text;
-
-        if ($this->comment->create()) {
-            // 🔔 NOTIFICATION : Récupérer l'auteur de l'image
-            $this->image->id = $imageId;
-            $imageData = $this->image->getById();
-            
-            // Ne pas notifier si on commente sa propre image
-            if ($imageData && $imageData['user_id'] != $user_id) {
-                // Créer la notification
-                NotificationController::createNotification(
-                    $imageData['user_id'],  // Celui qui reçoit la notif
-                    'comment',               // Type
-                    $user_id,                // Celui qui a commenté
-                    "a commenté votre photo", // Message
-                    $imageId                 // ID de l'image
-                );
+            if (empty($data->comment_text)) {
+                Response::error("Le commentaire ne peut pas être vide", 400);
             }
 
-            Response::success("Commentaire ajouté", [
-                'id' => $this->comment->id,
-                'comment_text' => $this->comment->comment_text
-            ], 201);
-        } else {
-            Response::error("Erreur lors de l'ajout du commentaire", 500);
+            $this->comment->user_id = $user_id;
+            $this->comment->image_id = $imageId;
+            $this->comment->comment_text = $data->comment_text;
+
+            if ($this->comment->create()) {
+                // 🔔 NOTIFICATION : Récupérer l'auteur de l'image
+                try {
+                    $this->image->id = $imageId;
+                    $imageData = $this->image->getById();
+                    
+                    // Ne pas notifier si on commente sa propre image
+                    if ($imageData && $imageData['user_id'] != $user_id) {
+                        // Créer la notification
+                        NotificationController::createNotification(
+                            $imageData['user_id'],  // Celui qui reçoit la notif
+                            'comment',               // Type
+                            $user_id,                // Celui qui a commenté
+                            "a commenté votre photo", // Message
+                            $imageId                 // ID de l'image
+                        );
+                    }
+                } catch (Exception $e) {
+                    // Ignorer les erreurs de notification, continuer avec le commentaire
+                    error_log("Erreur notification comment: " . $e->getMessage());
+                }
+
+                Response::success("Commentaire ajouté", [
+                    'id' => $this->comment->id,
+                    'comment_text' => $this->comment->comment_text
+                ], 201);
+            } else {
+                Response::error("Erreur lors de l'ajout du commentaire", 500);
+            }
+        } catch (Exception $e) {
+            error_log("Erreur create comment: " . $e->getMessage());
+            Response::error("Erreur serveur: " . $e->getMessage(), 500);
         }
     }
 
     // Récupérer les commentaires d'une image
     public function getByImage($imageId) {
-        $this->comment->image_id = $imageId;
-        $comments = $this->comment->getByImage();
-        $count = $this->comment->countByImage();
+        try {
+            $this->comment->image_id = $imageId;
+            $comments = $this->comment->getByImage();
+            $count = $this->comment->countByImage();
 
-        Response::success("Commentaires récupérés", [
-            'comments' => $comments,
-            'count' => $count
-        ]);
+            Response::success("Commentaires récupérés", [
+                'comments' => $comments,
+                'count' => $count
+            ]);
+        } catch (Exception $e) {
+            error_log("Erreur getByImage: " . $e->getMessage());
+            Response::error("Erreur serveur: " . $e->getMessage(), 500);
+        }
     }
 
     // Supprimer un commentaire

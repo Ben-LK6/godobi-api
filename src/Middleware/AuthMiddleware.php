@@ -1,8 +1,12 @@
 <?php
 // src/Middleware/AuthMiddleware.php
 
+namespace App\Middleware;
+
+use App\Utils\Response;
+
 class AuthMiddleware {
-    public static function authenticate() {
+    public function authenticate() {
         $headers = getallheaders();
         
         if (!isset($headers['Authorization'])) {
@@ -51,7 +55,10 @@ class AuthMiddleware {
                 exit;
             }
 
-            return $payload['user_id'];
+            return [
+                'id' => $payload['user_id'],
+                'email' => $payload['email'] ?? null
+            ];
 
         } catch (Exception $e) {
             http_response_code(401);

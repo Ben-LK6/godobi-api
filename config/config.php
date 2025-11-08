@@ -3,7 +3,7 @@
 
 // Configuration générale
 define('SECRET_KEY', 'ton_secret_key_super_securise_123456');  // Change ça en production
-define('TOKEN_EXPIRATION', 900);  // 15 minutes en secondes
+define('TOKEN_EXPIRATION', 86400);  // 24 heures en secondes
 define('REFRESH_TOKEN_EXPIRATION', 604800);  // 7 jours
 
 // Chemins

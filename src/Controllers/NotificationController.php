@@ -18,7 +18,11 @@ class NotificationController {
 
     // Récupérer les notifications
     public function getNotifications() {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->user_id = $user_id;
         $notifications = $this->notification->getUserNotifications(50);
@@ -30,7 +34,11 @@ class NotificationController {
 
     // Compter les notifications non lues
     public function countUnread() {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new \App\Middleware\AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->user_id = $user_id;
         $unread_count = $this->notification->countUnread();
@@ -42,7 +50,11 @@ class NotificationController {
 
     // Marquer une notification comme lue
     public function markAsRead($notification_id) {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->id = $notification_id;
         $this->notification->user_id = $user_id;
@@ -56,7 +68,11 @@ class NotificationController {
 
     // Marquer toutes les notifications comme lues
     public function markAllAsRead() {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->user_id = $user_id;
 
@@ -70,7 +86,11 @@ class NotificationController {
 
     // Supprimer une notification
     public function deleteNotification($notification_id) {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->id = $notification_id;
         $this->notification->user_id = $user_id;
@@ -84,7 +104,11 @@ class NotificationController {
 
     // Supprimer toutes les notifications lues
     public function deleteAllRead() {
-        $user_id = AuthMiddleware::authenticate();
+        $authMiddleware = new AuthMiddleware();
+        $user = $authMiddleware->authenticate();
+        if (!$user) return;
+        
+        $user_id = $user['id'];
 
         $this->notification->user_id = $user_id;
 

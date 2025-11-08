@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Models\Story;
+use App\Utils\Response;
+use App\Utils\FileUpload;
+use App\Middleware\AuthMiddleware;
+
+class StoryController {
+    private $storyModel;
+    private $fileUpload;
+    private $authMiddleware;
+
+    public function __construct() {
+        $this->storyModel = new Story();
+        $this->fileUpload = new FileUpload();
+        $this->authMiddleware = new AuthMiddleware();
+    }
+
+    // Récupérer toutes les stories des amis
+    public function getAllStories($request) {
+        $user = $this->authMiddleware->authenticate();
+        if (!$user) return;
+        
+        try {
+            $userId = $user['id'];
+            $stories = $this->storyModel->getFriendsStories($userId);
+            
+            return Response::json([
+                'success' => true,
+                'stories' => $stories
+            ]);
+        } catch (Exception $e) {
+            return Response::json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération des stories'
+            ], 500);
+        }
+    }
+
+    // Récupérer mes stories
+    public function getMyStories($request) {
+        $user = $this->authMiddleware->authenticate();
+        if (!$user) return;
+        
+        try {
+            $userId = $user['id'];
+            $stories = $this->storyModel->getUserStories($userId);
+            
+            return Response::json([
+                'success' => true,
+                'stories' => $stories
+            ]);
+        } catch (Exception $e) {
+            return Response::json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération de vos stories'
+            ], 500);
+        }
+    }
+
+    // Créer une nouvelle story
+    public function createStory($request) {
+        error_log("CreateStory called");
+        
+        $user = $this->authMiddleware->authenticate();
+        if (!$user) {
+            error_log("Authentication failed");
+            return;
+        }
+        
+        try {
+            $userId = $user['id'];
+            error_log("User ID: " . $userId);
+            
+            error_log("Files: " . print_r($_FILES, true));
+            
+            if (!isset($_FILES['media']) || $_FILES['media']['error'] !== UPLOAD_ERR_OK) {
+                error_log("No file or upload error: " . ($_FILES['media']['error'] ?? 'no file'));
+                return Response::json([
+                    'success' => false,
+                    'message' => 'Aucun fichier fourni'
+                ], 400);
+            }
+
+            // Upload du fichier
+            $uploadResult = $this->fileUpload->uploadFile($_FILES['media'], 'stories');
+            
+            if (!$uploadResult['success']) {
+                return Response::json([
+                    'success' => false,
+                    'message' => $uploadResult['message']
+                ], 400);
+            }
+
+            // Déterminer le type de média
+            $mediaType = strpos($_FILES['media']['type'], 'image/') === 0 ? 'image' : 'video';
+
+            // Créer la story
+            $storyData = [
+                'user_id' => $userId,
+                'media_url' => $uploadResult['url'],
+                'media_type' => $mediaType
+            ];
+
+            $storyId = $this->storyModel->create($storyData);
+
+            return Response::json([
+                'success' => true,
+                'message' => 'Story créée avec succès',
+                'story_id' => $storyId
+            ]);
+
+        } catch (Exception $e) {
+            error_log("Story creation error: " . $e->getMessage());
+            return Response::json([
+                'success' => false,
+                'message' => 'Erreur lors de la création de la story: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // Supprimer une story
+    public function deleteStory($request) {
+        $user = $this->authMiddleware->authenticate();
+        if (!$user) return;
+        
+        try {
+            $storyId = $request['story_id'];
+            $userId = $user['id'];
+
+            // Vérifier que la story appartient à l'utilisateur
+            $story = $this->storyModel->getById($storyId);
+            if (!$story || $story['user_id'] != $userId) {
+                return Response::json([
+                    'success' => false,
+                    'message' => 'Story non trouvée ou non autorisée'
+                ], 404);
+            }
+
+            // Supprimer le fichier
+            if ($story['media_url']) {
+                $this->fileUpload->deleteFile($story['media_url']);
+            }
+
+            // Supprimer la story
+            $this->storyModel->delete($storyId);
+
+            return Response::json([
+                'success' => true,
+                'message' => 'Story supprimée avec succès'
+            ]);
+
+        } catch (Exception $e) {
+            return Response::json([
+                'success' => false,
+                'message' => 'Erreur lors de la suppression de la story'
+            ], 500);
+        }
+    }
+
+    // Marquer une story comme vue
+    public function markAsViewed($request) {
+        $user = $this->authMiddleware->authenticate();
+        if (!$user) return;
+        
+        try {
+            $storyId = $request['story_id'];
+            $userId = $user['id'];
+
+            $this->storyModel->markAsViewed($storyId, $userId);
+
+            return Response::json([
+                'success' => true,
+                'message' => 'Story marquée comme vue'
+            ]);
+
+        } catch (Exception $e) {
+            return Response::json([
+                'success' => false,
+                'message' => 'Erreur lors du marquage de la story'
+            ], 500);
+        }
+    }
+}

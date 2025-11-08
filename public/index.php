@@ -364,6 +364,61 @@ if ($routes[0] === 'messages') {
     exit;
 }
 
+// Routes de stories
+if ($routes[0] === 'stories') {
+    $storyController = new StoryController();
+    
+    switch ($routes[1] ?? '') {
+        case '':
+            // GET /api/stories - Toutes les stories des amis
+            if ($method === 'GET') {
+                $storyController->getAllStories($_REQUEST);
+            } elseif ($method === 'POST') {
+                // POST /api/stories - Créer une story
+                $storyController->createStory($_REQUEST);
+            } else {
+                Response::error("Méthode non autorisée", 405);
+            }
+            break;
+            
+        case 'my':
+            // GET /api/stories/my - Mes stories
+            if ($method === 'GET') {
+                $storyController->getMyStories($_REQUEST);
+            } else {
+                Response::error("Méthode non autorisée", 405);
+            }
+            break;
+            
+        default:
+            // Opérations sur une story spécifique
+            if (is_numeric($routes[1])) {
+                $storyId = $routes[1];
+                
+                if (isset($routes[2]) && $routes[2] === 'view') {
+                    // POST /api/stories/123/view - Marquer comme vue
+                    if ($method === 'POST') {
+                        $_REQUEST['story_id'] = $storyId;
+                        $storyController->markAsViewed($_REQUEST);
+                    } else {
+                        Response::error("Méthode non autorisée", 405);
+                    }
+                } else {
+                    // DELETE /api/stories/123 - Supprimer
+                    if ($method === 'DELETE') {
+                        $_REQUEST['story_id'] = $storyId;
+                        $storyController->deleteStory($_REQUEST);
+                    } else {
+                        Response::error("Méthode non autorisée", 405);
+                    }
+                }
+            } else {
+                Response::error("Route non trouvée", 404);
+            }
+    }
+    exit;
+}
+
 // Routes de notifications
 if ($routes[0] === 'notifications') {
     $notificationController = new NotificationController();
